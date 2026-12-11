@@ -3,7 +3,8 @@
 // Flow: popup → start() injects the recorder into the Meet tab → the page
 // records (switching to your shared screen while you present) and streams
 // chunks via content/bridge.js → offscreen.js stores them → on stop the
-// offscreen page builds the file → saveRecording() downloads it.
+// offscreen page builds the file → saveRecording() downloads it, and uploads
+// it to Google Drive too if the user turned that on.
 
 const OFFSCREEN_URL = 'offscreen.html';
 const IDLE = { recording: false };
@@ -19,6 +20,19 @@ async function setState(state) {
   await chrome.storage.session.set({ state });
   await chrome.action.setBadgeText({ text: state.recording ? 'REC' : '' });
   if (state.recording) await chrome.action.setBadgeBackgroundColor({ color: '#d93025' });
+}
+
+// Read-modify-write, one at a time (upload progress, download events and the
+// popup can all change the state at once).
+let stateLock = Promise.resolve();
+function updateState(fn) {
+  const run = stateLock.then(async () => {
+    const next = await fn(await getState());
+    if (next) await setState(next);
+    return next;
+  });
+  stateLock = run.catch(() => {});
+  return run;
 }
 
 // ---------- offscreen chunk store ----------
@@ -46,6 +60,92 @@ async function closeOffscreen() {
 
 function toStore(msg) {
   return chrome.runtime.sendMessage({ target: 'store', ...msg });
+}
+
+// Free the finished recording once it's saved locally and (if on) uploaded.
+// A failed upload keeps it in memory so the popup can offer Retry.
+// Uploads still running in the offscreen page (kept apart from the recording
+// state, which a new recording replaces).
+async function setDriveBusy(busy) {
+  await chrome.storage.session.set({ driveBusy: !!busy });
+}
+
+async function maybeRelease() {
+  const s = await getState();
+  const saved = s.lastSaved;
+  const { driveBusy } = await chrome.storage.session.get('driveBusy');
+  if (s.recording || s.countdown || !saved?.downloadDone) return;
+  if (driveBusy || saved.drive?.status === 'uploading' || saved.drive?.status === 'failed') return;
+  try {
+    await toStore({ type: 'revoke' });
+  } catch {}
+  await closeOffscreen().catch(() => {});
+}
+
+// ---------- Google Drive ----------
+// Uses chrome.identity with the drive.file scope: the extension can only see
+// the files and folder it creates, never the rest of the user's Drive.
+
+async function getDriveSettings() {
+  const { drive } = await chrome.storage.local.get('drive');
+  return drive || { enabled: false };
+}
+
+function driveConfigured() {
+  const id = chrome.runtime.getManifest().oauth2?.client_id || '';
+  return id && !id.startsWith('REPLACE_');
+}
+
+async function getToken(interactive) {
+  const res = await chrome.identity.getAuthToken({ interactive });
+  const token = typeof res === 'string' ? res : res?.token;
+  if (!token) throw new Error('Google did not return a sign-in token.');
+  return token;
+}
+
+async function driveConnect() {
+  if (!driveConfigured()) {
+    return { ok: false, error: "Google Drive isn't set up in this build yet (missing OAuth client ID)." };
+  }
+  try {
+    const token = await getToken(true);
+    let email = null;
+    try {
+      const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) email = (await res.json()).user?.emailAddress || null;
+    } catch {}
+    const drive = { enabled: true, email };
+    await chrome.storage.local.set({ drive });
+    return { ok: true, drive };
+  } catch (e) {
+    const cancelled = /did not approve|canceled|cancelled|user denied/i.test(e?.message || '');
+    return { ok: false, error: cancelled ? 'Google Drive was not connected.' : `Could not connect Google Drive: ${e.message}` };
+  }
+}
+
+async function driveDisable() {
+  const drive = { ...(await getDriveSettings()), enabled: false };
+  await chrome.storage.local.set({ drive });
+  return { ok: true, drive };
+}
+
+async function driveTokenFor(refresh) {
+  try {
+    if (refresh) {
+      const old = await getToken(false).catch(() => null);
+      if (old) await chrome.identity.removeCachedAuthToken({ token: old });
+    }
+    return { ok: true, token: await getToken(false) };
+  } catch (e) {
+    return { ok: false, error: 'Google Drive needs you to sign in again: turn "Save to Google Drive" off and on.' };
+  }
+}
+
+async function driveUpload(state) {
+  const name = state.lastSaved.filename.split('/').pop();
+  await toStore({ type: 'drive-upload', name, recToken: state.lastSaved.recToken });
 }
 
 // ---------- page helpers ----------
@@ -232,11 +332,31 @@ async function saveRecording({ url, token }) {
   const state = await getState();
   if (state.token && token && state.token !== token) return;
   const filename = buildFilename(state);
+  const drive = await getDriveSettings();
+  const uploadToDrive = drive.enabled && driveConfigured();
+  const lastSaved = {
+    filename,
+    recToken: token,
+    at: Date.now(),
+    downloadDone: false,
+    drive: uploadToDrive ? { status: 'uploading', pct: 0 } : null,
+  };
+
   try {
-    const downloadId = await chrome.downloads.download({ url, filename, conflictAction: 'uniquify', saveAs: false });
-    await setState({ recording: false, lastSaved: { downloadId, filename, at: Date.now() } });
+    lastSaved.downloadId = await chrome.downloads.download({ url, filename, conflictAction: 'uniquify', saveAs: false });
+    await setState({ recording: false, lastSaved });
   } catch (e) {
-    await setState({ recording: false, lastError: `Could not save the file: ${e.message}` });
+    // Still try Drive: it may be the only copy now.
+    lastSaved.downloadDone = true;
+    await setState({
+      recording: false,
+      lastSaved,
+      lastError: `Could not save the file locally: ${e.message}`,
+    });
+  }
+  if (uploadToDrive) {
+    await setDriveBusy(true);
+    await driveUpload({ lastSaved });
   }
 }
 
@@ -269,6 +389,50 @@ async function handle(msg) {
       if (state.recording && state.token === msg.token) await setState({ ...state, micState: msg.state });
       return { ok: true };
     }
+    case 'drive-get':
+      return { ok: true, drive: await getDriveSettings(), configured: driveConfigured() };
+    case 'drive-connect':
+      return driveConnect();
+    case 'drive-disable':
+      return driveDisable();
+    case 'drive-token':
+      return driveTokenFor(!!msg.refresh);
+    case 'drive-retry': {
+      const state = await updateState((s) =>
+        s.lastSaved?.drive?.status === 'failed'
+          ? { ...s, lastSaved: { ...s.lastSaved, drive: { status: 'uploading', pct: 0 } } }
+          : null
+      );
+      if (state) {
+        await setDriveBusy(true);
+        await driveUpload(state);
+      }
+      return { ok: true };
+    }
+    case 'drive-progress':
+      await updateState((s) =>
+        s.lastSaved?.recToken === msg.recToken && s.lastSaved.drive?.status === 'uploading'
+          ? { ...s, lastSaved: { ...s.lastSaved, drive: { status: 'uploading', pct: msg.pct } } }
+          : null
+      );
+      return { ok: true };
+    case 'drive-done':
+    case 'drive-error': {
+      const done = msg.type === 'drive-done';
+      await setDriveBusy(msg.busy);
+      await updateState((s) => {
+        const next = { ...s };
+        if (s.lastSaved?.recToken === msg.recToken) {
+          next.lastSaved = {
+            ...s.lastSaved,
+            drive: done ? { status: 'done', link: msg.link } : { status: 'failed', error: msg.error },
+          };
+        }
+        return next;
+      });
+      await maybeRelease();
+      return { ok: true };
+    }
     case 'recording-error': {
       const state = await getState();
       if (msg.final) await setState({ recording: false, lastError: msg.error });
@@ -295,16 +459,14 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   }
 });
 
-// Once the file is written, free the memory held by the store.
+// Once the file is written (and uploaded, if Drive is on), free the memory.
 chrome.downloads.onChanged.addListener(async (delta) => {
   if (!delta.state || delta.state.current === 'in_progress') return;
-  const state = await getState();
-  if (state.lastSaved?.downloadId !== delta.id || state.recording) return;
-  try {
-    await toStore({ type: 'revoke' });
-  } catch {}
-  await closeOffscreen().catch(() => {});
-  if (delta.state.current === 'interrupted') {
-    await setState({ ...state, lastSaved: null, lastError: 'The download was interrupted.' });
-  }
+  const changed = await updateState((s) => {
+    if (s.lastSaved?.downloadId !== delta.id) return null;
+    const next = { ...s, lastSaved: { ...s.lastSaved, downloadDone: true } };
+    if (delta.state.current === 'interrupted') next.lastError = 'The download to your computer was interrupted.';
+    return next;
+  });
+  if (changed) await maybeRelease();
 });

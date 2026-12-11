@@ -1,24 +1,29 @@
-# Chrome Web Store listing – Meet Recorder 0.3.0
+# Chrome Web Store listing – Meet Recorder 0.4.0
+
+> 0.4.0 adds optional Google Drive upload. Changed since 0.3.0: summary, description, the `identity`
+> permission, data usage and the privacy policy. Before uploading, the OAuth client ID must be in
+> manifest.json (`bash store/build.sh` refuses to build without it).
 
 Copy each block into the matching field in the developer console
-(https://chrome.google.com/webstore/devconsole → New item → upload `dist/meet-recorder-0.3.0.zip`).
+(https://chrome.google.com/webstore/devconsole → Meet Recorder → Package → Upload new package →
+`dist/meet-recorder-0.4.0.zip`).
 
 ## Package
 
-- File to upload: `dist/meet-recorder-0.3.0.zip` (15 files, extension only)
+- File to upload: `dist/meet-recorder-0.4.0.zip` (extension only, no `key` field)
 - Rebuild after changes: `bash store/build.sh`
 
 ## Store listing tab
 
 **Title** (from the manifest): Meet Recorder
 
-**Summary** (from the manifest, 115 / 132 characters):
-> Record Google Meet calls (tab video + everyone's audio + your microphone) to a local file. Open source, no servers.
+**Summary** (from the manifest, 127 / 132 characters):
+> Record Google Meet calls (video, everyone's audio, your mic) to a local file, and optionally to your Google Drive. Open source.
 
 **Description:**
 
 ```
-Record your Google Meet calls to a video file on your own computer – no servers, no account, nothing uploaded.
+Record your Google Meet calls to a video file on your own computer – and, if you like, to your own Google Drive.
 
 WHAT IT RECORDS
 • The call's video and everyone's audio
@@ -31,9 +36,14 @@ HOW IT WORKS
 3. A 3-second countdown appears (you can cancel it)
 4. Press Stop & save – the file goes to Downloads/Meet Recordings
 
+SAVE TO GOOGLE DRIVE (optional)
+• Turn on "Save to Google Drive" once and every recording is also uploaded to a Meet Recordings folder in your Drive.
+• Meet Recorder can only see the files it creates – never the rest of your Drive.
+
 PRIVATE BY DESIGN
-• Everything happens inside your browser. Nothing is sent anywhere.
-• No account, no tracking, no analytics.
+• Everything happens inside your browser. The developer has no server and never receives your recordings.
+• Recordings go only to your computer, and to your own Google Drive if you turn that on.
+• No tracking, no analytics.
 • Follows Meet's mute button: while you're muted, your mic isn't recorded either.
 • Open source: https://github.com/ravibhati786/meet-recorder
 
@@ -79,13 +89,16 @@ Please tell everyone in the call that you're recording – in many places it's r
 | storage | Remembers the microphone setting and the state of the recording in progress. |
 | activeTab | Lets the extension act on the Meet tab when the user clicks its toolbar button to start recording. |
 | scripting | Starts the recorder inside the Meet tab when the user presses Start recording (needed to follow Meet's mute button and screen sharing). |
+| identity | Only when the user turns on "Save to Google Drive": signs in with Google (drive.file scope only) to upload the user's own recordings to their own Drive. |
 | Host permission: https://meet.google.com/* | The extension only works on Google Meet; it needs access there to record the call and to notice when the user starts presenting. |
 
 **Remote code:** No, I am not using remote code. (All code is in the package.)
 
-**Data usage** – what user data does the extension collect? Tick **none**:
-- The recording is saved only to the user's own computer and is never collected or transmitted, so no data
-  type is "collected" in the Web Store's sense.
+**Data usage** – what user data does the extension collect? Tick **Website content** (decide before
+submitting – see note):
+- Note: with Google Drive upload on, the recording (video and sound of the Meet tab) leaves the device, going
+  straight to the user's own Google Drive through Google's API. The developer never receives it. Declaring
+  "Website content" is the safe reading of the form. 0.3.0 declared none, because nothing left the device then.
 - Tick all three certifications: not sold to third parties; not used for unrelated purposes; not used for
   creditworthiness or lending.
 

@@ -28,6 +28,60 @@ function showMessage(text, isError = false) {
   el.classList.toggle('error', isError);
 }
 
+// ---------- Google Drive ----------
+
+function renderDriveSetting(drive) {
+  $('drive').checked = !!drive?.enabled;
+  $('driveHint').textContent = drive?.enabled
+    ? `Uploads to My Drive › Meet Recordings${drive.email ? ` · ${drive.email}` : ''}`
+    : 'Also upload each recording to your Drive';
+}
+
+function renderDriveStatus() {
+  const d = !state.recording && !state.countdown ? state.lastSaved?.drive : null;
+  const box = $('driveStatus');
+  box.hidden = !d;
+  if (!d) return;
+  box.className = `drive-status ${d.status}`;
+  const action = $('driveAction');
+  $('driveBarWrap').hidden = d.status !== 'uploading';
+  if (d.status === 'uploading') {
+    $('driveText').textContent = `Uploading to Google Drive… ${d.pct || 0}%`;
+    $('driveBar').style.width = `${d.pct || 0}%`;
+    action.hidden = true;
+  } else if (d.status === 'done') {
+    $('driveText').textContent = 'Saved to Google Drive';
+    action.textContent = 'Open';
+    action.dataset.do = 'open';
+    action.hidden = !d.link;
+  } else {
+    $('driveText').textContent = `Drive upload failed: ${d.error || 'unknown error'}`;
+    action.textContent = 'Retry';
+    action.dataset.do = 'retry';
+    action.hidden = false;
+  }
+}
+
+async function onDriveToggle() {
+  const el = $('drive');
+  if (!el.checked) {
+    const res = await send({ type: 'drive-disable' });
+    renderDriveSetting(res?.drive);
+    return;
+  }
+  el.disabled = true;
+  $('driveHint').textContent = 'Connecting to Google…';
+  // Google's sign-in window may close this popup; the background finishes the job.
+  const res = await send({ type: 'drive-connect' });
+  el.disabled = false;
+  if (!res?.ok) {
+    renderDriveSetting({ enabled: false });
+    showMessage(res?.error || 'Could not connect Google Drive.', true);
+    return;
+  }
+  renderDriveSetting(res.drive);
+}
+
 function formatElapsed(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const pad = (n) => String(n).padStart(2, '0');
@@ -35,6 +89,7 @@ function formatElapsed(ms) {
 }
 
 function render() {
+  renderDriveStatus();
   const button = $('toggle');
   const code = tab ? meetCodeFromUrl(tab.url) : null;
 
@@ -156,6 +211,16 @@ async function init() {
   const saved = await chrome.storage.local.get(['mic']);
   $('mic').checked = saved.mic ?? true;
   $('mic').addEventListener('change', () => chrome.storage.local.set({ mic: $('mic').checked }));
+
+  const driveRes = await send({ type: 'drive-get' });
+  renderDriveSetting(driveRes?.drive);
+  $('drive').addEventListener('change', onDriveToggle);
+  $('driveAction').addEventListener('click', (e) => {
+    e.preventDefault();
+    const link = state.lastSaved?.drive?.link;
+    if (e.currentTarget.dataset.do === 'open' && link) chrome.tabs.create({ url: link });
+    else if (e.currentTarget.dataset.do === 'retry') send({ type: 'drive-retry' });
+  });
 
   $('toggle').addEventListener('click', () => {
     if (state.countdown) send({ type: 'cancel' });
