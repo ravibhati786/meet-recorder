@@ -120,7 +120,13 @@ submitting – see note):
 ## Access → Test instructions
 
 Leave the username and password fields **empty** (the extension has no login of its own; reviewers use
-their own Google account). Paste this into the additional instructions box:
+their own Google account). The additional instructions box allows **500 characters**; paste this (448):
+
+```
+No login needed. 1) Start a meeting at meet.google.com. 2) Click Meet Recorder, press Start recording; after a 3s countdown it records (REC badge). Mute/present in Meet to see the popup follow. 3) Press Stop & save: a .webm is saved to Downloads/Meet Recordings. Optional Drive: turn on "Save to Google Drive", allow access (drive.file only), record again; it uploads to My Drive/Meet Recordings with an Open link. Nothing is sent to the developer.
+```
+
+Longer version, for "Notes for the reviewer" or if Google asks for more detail:
 
 ```
 No account or credentials are needed – the extension has no login and no server.
