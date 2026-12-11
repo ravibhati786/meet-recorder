@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body data-mode="loading">
+    <main>
+      <header class="top">
+        <img class="logo" src="icons/icon48.png" alt="" />
+        <div class="titles">
+          <h1>Meet Recorder</h1>
+          <p id="status" class="status">Loading…</p>
+        </div>
+        <span id="dot" class="rec-pill"><span class="rec-dot"></span>REC</span>
+      </header>
+
+      <section class="stage">
+        <!-- Idle: which call will be recorded -->
+        <div class="idle-view">
+          <svg class="idle-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 8.5V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-1.5l5 3.5V5z" />
+          </svg>
+          <span id="meetCode" class="meet-code"></span>
+        </div>
+        <!-- Countdown and recording -->
+        <div id="timer" class="timer" hidden>00:00:00</div>
+        <p id="micState" class="mic-state" hidden></p>
+      </section>
+
+      <div id="options" class="options">
+        <label class="switch-row">
+          <span class="switch-text">
+            <strong>Include my microphone</strong>
+            <small>Follows Meet's mute button</small>
+          </span>
+          <input type="checkbox" id="mic" class="switch" checked />
+        </label>
+      </div>
+
+      <button id="toggle" disabled>Start recording</button>
+
+      <p id="message" class="message" hidden></p>
+
+      <footer>
+        <p class="hint">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zm7 13h4v2h-4z" /></svg>
+          Your shared screen is recorded automatically while you present.
+        </p>
+        <p class="consent">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 21h20zm-1 7h2v6h-2zm0 8h2v2h-2z" /></svg>
+          Tell everyone in the call that you're recording. In many places it's required by law.
+        </p>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
