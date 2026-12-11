@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Meet Recorder – store slides</title>
+    <!-- Rendered by make.py: slides.html?n=1..5 (1280×800) and ?n=marquee (1400×560). -->
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; overflow: hidden; }
+      body {
+        font-family: 'Google Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: #fff;
+        background: radial-gradient(120% 90% at 0% 0%, #2a3a52 0%, #131b28 55%, #0c111a 100%);
+      }
+      .slide {
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        gap: 56px;
+        padding: 0 72px;
+      }
+      .copy { flex: 0 0 440px; }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(242, 139, 130, 0.14);
+        color: #f6aea9;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+      }
+      .pill i { width: 8px; height: 8px; border-radius: 50%; background: #f28b82; }
+      h1 { white-space: pre-line; margin: 18px 0 14px; font-size: 44px; line-height: 1.12; letter-spacing: -0.5px; }
+      p { margin: 0; font-size: 17px; line-height: 1.55; color: #c3cad5; }
+      .art { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 22px; }
+      .frame {
+        width: 320px;
+        border: 0;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+        zoom: 0.95;
+      }
+      .frame.dark { background: #1f1f1f; outline: 1px solid rgba(255, 255, 255, 0.08); }
+      .shot {
+        width: 600px;
+        border-radius: 14px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      /* Marquee banner: wider and shorter */
+      body.marquee .copy { flex-basis: 560px; }
+      body.marquee .frame { zoom: 0.72; }
+    </style>
+  </head>
+  <body>
+    <div class="slide">
+      <div class="copy">
+        <span class="pill"><i></i><span id="label"></span></span>
+        <h1 id="title"></h1>
+        <p id="text"></p>
+      </div>
+      <div class="art" id="art"></div>
+    </div>
+
+    <script>
+      const SLIDES = {
+        1: {
+          label: 'Meet Recorder',
+          title: 'Record Google Meet calls to your computer',
+          text: "Video, everyone's audio and your mic in one .webm file – saved on your computer, and to your own Google Drive if you like.",
+          art: [['light', 'ready'], ['light', 'live']],
+        },
+        2: {
+          label: 'Google Drive',
+          title: 'Also saved to your own Google Drive',
+          text: 'Turn it on once and every recording uploads to My Drive › Meet Recordings. Meet Recorder can only see the files it creates.',
+          art: [['light', 'uploading'], ['light', 'uploaded']],
+        },
+        3: {
+          label: '3-second countdown',
+          title: 'A clear start,\nevery time',
+          text: 'A countdown appears in the popup and over the call before recording begins. Changed your mind? Cancel it.',
+          img: '../../docs/countdown-overlay.png',
+        },
+        4: {
+          label: "Follows Meet's mute",
+          title: "Your mic is recorded only when you're unmuted",
+          text: "Mute yourself in Meet and your voice drops out of the recording too. The popup always shows what's being recorded.",
+          art: [['light', 'live'], ['light', 'muted']],
+        },
+        5: {
+          label: 'Light and dark',
+          title: 'Fits right into Chrome',
+          text: 'Follows your system theme. Your shared screen is recorded automatically while you present.',
+          art: [['dark', 'ready'], ['dark', 'live']],
+        },
+        marquee: {
+          label: 'Meet Recorder',
+          title: 'Record Google Meet calls to your computer',
+          text: 'Open source. Saved on your computer – and to your own Google Drive if you like.',
+          art: [['light', 'ready'], ['light', 'live']],
+        },
+      };
+
+      const n = new URLSearchParams(location.search).get('n') || '1';
+      const s = SLIDES[n];
+      document.body.classList.toggle('marquee', n === 'marquee');
+      document.getElementById('label').textContent = s.label;
+      document.getElementById('title').textContent = s.title;
+      document.getElementById('text').textContent = s.text;
+
+      const art = document.getElementById('art');
+      if (s.img) {
+        const img = document.createElement('img');
+        img.className = 'shot';
+        img.src = s.img;
+        art.append(img);
+      }
+      (s.art || []).forEach(([theme, scene], i) => {
+        const f = document.createElement('iframe');
+        f.className = `frame ${theme}`;
+        f.id = `f${i}`;
+        f.height = 480;
+        f.src = `build/popup-${theme}.html?sc=${scene}&id=f${i}`;
+        art.append(f);
+      });
+      // Each popup reports its height; size its frame to fit.
+      addEventListener('message', (e) => {
+        const f = document.getElementById(e.data?.id);
+        if (f && e.data.h) f.height = e.data.h;
+      });
+    </script>
+  </body>
+</html>

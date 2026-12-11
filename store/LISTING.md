@@ -59,7 +59,8 @@ Please tell everyone in the call that you're recording – in many places it's r
 
 **Language:** English
 
-**Graphics** (all in `store/`):
+**Graphics** (all in `store/`; screenshots and marquee are rebuilt with `python3 store/screens/make.py`).
+For 0.4.0, delete the 4 old screenshots in the dashboard and upload all 5 plus the new marquee:
 
 | Field | File | Size |
 |---|---|---|
@@ -68,6 +69,7 @@ Please tell everyone in the call that you're recording – in many places it's r
 | Screenshot 2 | `store/screenshot-2.png` | 1280×800 |
 | Screenshot 3 | `store/screenshot-3.png` | 1280×800 |
 | Screenshot 4 | `store/screenshot-4.png` | 1280×800 |
+| Screenshot 5 | `store/screenshot-5.png` | 1280×800 |
 | Small promo tile | `store/promo-small-440x280.png` | 440×280 |
 | Marquee (optional) | `store/promo-marquee-1400x560.png` | 1400×560 |
 
@@ -115,11 +117,24 @@ submitting – see note):
 - Trader declaration: non-trader (free, personal, open-source project).
 - Developer contact email must be verified before submitting.
 
-## Review notes (optional field "Notes for the reviewer")
+## Access → Test instructions
+
+Leave the username and password fields **empty** (the extension has no login of its own; reviewers use
+their own Google account). Paste this into the additional instructions box:
 
 ```
-To test: join any Google Meet call (e.g. start a new meeting at meet.google.com), click the
-Meet Recorder toolbar button and press "Start recording". After a 3-second countdown it records
-the tab. Press "Stop & save" – a .webm file is saved to Downloads/Meet Recordings. No account or
-server is involved; nothing is transmitted.
+No account or credentials are needed – the extension has no login and no server.
+
+To test recording:
+1. Sign in to any Google account and start a meeting at https://meet.google.com (New meeting → Start an instant meeting). Allow camera/microphone when Meet asks.
+2. Click the Meet Recorder toolbar button and press "Start recording". A 3-second countdown appears over the call, then recording starts (red REC badge on the icon).
+3. Optional: mute/unmute in Meet – the popup shows whether your microphone is being recorded. Optional: present your screen – the recording switches to the shared screen automatically.
+4. Open the popup and press "Stop & save". A .webm file is saved to Downloads/Meet Recordings.
+
+To test Google Drive upload (optional feature, off by default):
+5. In the popup, turn on "Save to Google Drive". Google's consent screen asks to allow Meet Recorder to "see, edit, create and delete only the specific Google Drive files you use with this app" (drive.file scope). Click Allow; the popup then shows the connected account.
+6. Record and stop again. The popup shows "Uploading to Google Drive…", then "Saved to Google Drive" with an Open link. The file is in My Drive → Meet Recordings (folder created by the extension).
+7. Turning the switch off stops uploads. Access can be removed at https://myaccount.google.com/permissions.
+
+The extension only runs on meet.google.com. Recordings go only to the user's computer and, if turned on, straight from the browser to the user's own Google Drive via the Google Drive API. Nothing is sent to the developer.
 ```
