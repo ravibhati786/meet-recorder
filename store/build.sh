@@ -14,7 +14,7 @@ fi
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cp -R background.js offscreen.html offscreen.js popup.html popup.css popup.js content icons "$stage/"
+cp -R background.js offscreen.html offscreen.js webm-duration.js popup.html popup.css popup.js content icons "$stage/"
 python3 - "$stage/manifest.json" <<'EOF'
 import json, sys
 m = json.load(open('manifest.json'))

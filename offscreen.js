@@ -25,7 +25,8 @@ function revokeLast() {
 function finish(mimeType) {
   const rec = current;
   current = null;
-  const parts = rec.parts.filter(Boolean);
+  // Write the length into the file, or players guess (often a few minutes).
+  const parts = fixWebmDuration(rec.parts.filter(Boolean), Date.now() - rec.startedAt);
   const type = mimeType || rec.mimeType || 'video/webm';
   if (!parts.length) {
     chrome.runtime.sendMessage({ target: 'background', type: 'recording-error', token: rec.token, final: true, error: 'Nothing was recorded.' });
@@ -241,7 +242,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     case 'begin':
       stopPlayer();
       revokeLast();
-      current = { token: msg.token, parts: [], mimeType: null };
+      current = { token: msg.token, parts: [], mimeType: null, startedAt: Date.now() };
       break;
     case 'chunk':
       if (current?.token === msg.token) current.parts[msg.seq] = fromBase64(msg.data);

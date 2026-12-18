@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Meet Recorder",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Record Google Meet calls (video, everyone's audio, your mic) to a local file, and optionally to your Google Drive. Open source.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtlkTqYdAyFV+9rB9m5aIQl4JfWGC2mSRiiywwR69+JJ8wFJI4yow+/3fBmk0eI0x8YPPxfMtseAjI6loVF6+bCLpQ9UwRCwXwlFr12M1ZIcVTVlK+SDTfH2jV+QxefkvERWBeRnvbvuqrqfEia3KZ1OZZplHCNdn+nz84QLtdd88G49FT38lfgu7j++/Rr+wiszfNekQ6KY+B+PEjk8YTN00upFZQdbxrA304BeCefKwzVj4A8l8r8FKE2m1JYvm1YopL6Xzzx2B7pAYzZ9ha76kpIQ426Z4BnmTLdNcf7imfyjl1Vvw6r+Dj7Ablv3+0AHzlycm1LpionQ4+5dgjQIDAQAB",
   "minimum_chrome_version": "116",

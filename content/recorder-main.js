@@ -70,7 +70,9 @@
         if (done) break;
         // Presenting ended (Meet stops its track): go back to the call view.
         if (name === 'tab' && s.active === 'screen' && s.display?.readyState === 'ended') s.active = 'tab';
-        if (s.active === name) await s.draw(frame);
+        // Only the current screen track draws; an older one (replaced share) is skipped.
+        const current = name === 'tab' ? s.active === 'tab' : s.active === 'screen' && s.display === track;
+        if (current) await s.draw(frame);
         else frame.close();
       }
     } catch {}
