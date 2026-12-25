@@ -7,8 +7,7 @@
 // - the main Meet page;
 // - its floating picture-in-picture window, which has its own Present button
 //   and its own copy of getDisplayMedia.
-// So both are wrapped. As a catch-all, any screen track Meet hands to the
-// call connection is noticed too, wherever it was started.
+// So both are wrapped. Nothing else of Meet's is touched.
 
 (() => {
   if (window.__meetRecorderHooked) return;
@@ -39,45 +38,7 @@
 
   wrapDisplayMedia(window);
 
-  // Meet's floating window (Document Picture-in-Picture).
-  const pip = window.documentPictureInPicture;
-  if (pip) {
-    pip.addEventListener('enter', (e) => wrapDisplayMedia(e.window));
-    if (typeof pip.requestWindow === 'function') {
-      const request = pip.requestWindow;
-      pip.requestWindow = function (...args) {
-        return request.apply(this, args).then((w) => {
-          wrapDisplayMedia(w);
-          return w;
-        });
-      };
-    }
-  }
-
-  // Catch-all: a screen track sent into the call.
-  const isScreen = (track) => {
-    try {
-      return !!track && track.kind === 'video' && track.readyState === 'live' && !!track.getSettings().displaySurface;
-    } catch {
-      return false;
-    }
-  };
-  const seen = (track) => {
-    if (isScreen(track) && window.__meetRecorderDisplay?.getVideoTracks?.()[0] !== track) announce(new MediaStream([track]));
-  };
-  const wrap = (proto, name, pick) => {
-    const original = proto && proto[name];
-    if (typeof original !== 'function') return;
-    proto[name] = function (...args) {
-      try {
-        seen(pick(args));
-      } catch {}
-      return original.apply(this, args);
-    };
-  };
-  if (window.RTCRtpSender) wrap(RTCRtpSender.prototype, 'replaceTrack', (a) => a[0]);
-  if (window.RTCPeerConnection) {
-    wrap(RTCPeerConnection.prototype, 'addTrack', (a) => a[0]);
-    wrap(RTCPeerConnection.prototype, 'addTransceiver', (a) => (typeof a[0] === 'string' ? null : a[0]));
-  }
+  // Meet's floating window (Document Picture-in-Picture): wrap its own copy
+  // when it opens. Only listens; Meet's functions are left as they are.
+  window.documentPictureInPicture?.addEventListener('enter', (e) => wrapDisplayMedia(e.window));
 })();

@@ -2,7 +2,7 @@
 // Chrome's MediaRecorder never writes a Duration, so players have to guess
 // and often show a recording as a few minutes long. This reads the last
 // timestamp in the file and adds a Duration element to the Segment Info.
-// Only the first chunk is rebuilt; the Segment has an unknown size and the
+// Only the start of the file is rebuilt; the Segment has an unknown size and the
 // file has no Cues, so no other offsets need changing.
 
 (() => {
@@ -121,8 +121,15 @@
 
   // parts: Uint8Array[] (the recorder's chunks, in order). Returns a new
   // array with a rebuilt first chunk, or the same array if it can't patch.
-  function fixWebmDuration(parts, fallbackMs) {
+  function fixWebmDuration(chunks, fallbackMs) {
+    let parts = chunks;
     try {
+      // The first chunk can be just a few bytes (e.g. recording starts on a
+      // still screen), so join chunks until the whole header is in one piece.
+      let lead = 0;
+      let leadBytes = 0;
+      while (lead < chunks.length && leadBytes < 4096) leadBytes += chunks[lead++].length;
+      if (lead > 1) parts = [concat(chunks.slice(0, lead)), ...chunks.slice(lead)];
       const head = parts[0];
       const infoAt = findLast(head.subarray(0, Math.min(head.length, 4096)), INFO);
       if (infoAt < 0) return parts;
@@ -146,7 +153,7 @@
       // The last chunks hold the last cluster (Chrome starts one at least every ~32 s).
       let tailBytes = 0;
       let from = parts.length;
-      while (from > 1 && tailBytes < 64 * 1024 * 1024 && parts.length - from < 64) tailBytes += parts[--from].length;
+      while (from > 0 && tailBytes < 64 * 1024 * 1024 && parts.length - from < 64) tailBytes += parts[--from].length;
       let units = lastTimecode(concat(parts.slice(from)));
       if (units == null && fallbackMs) units = (fallbackMs * 1e6) / scale;
       if (!units) return parts;
